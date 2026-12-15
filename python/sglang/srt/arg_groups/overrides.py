@@ -500,8 +500,16 @@ def supports_mamba_cache_extra_buffer(view: Any, hf_config: Any) -> bool:
         # HIP has no extra-buffer hand-off for LFM3 conv-state checkpointing.
         return False
     spec = get_linear_attn_spec(hf_config)
-    if hf_config.architectures[0] in _MAMBA_EXTRA_BUFFER_ARCHS or (
-        spec is not None and spec.support_mamba_cache_extra_buffer
+    arch = hf_config.architectures[0]
+    hybrid_minicpmo = False
+    if arch == "MiniCPMO":
+        from sglang.srt.configs.minicpmo import is_minicpm_o_hybrid_config
+
+        hybrid_minicpmo = is_minicpm_o_hybrid_config(hf_config)
+    if (
+        arch in _MAMBA_EXTRA_BUFFER_ARCHS
+        or hybrid_minicpmo
+        or (spec is not None and spec.support_mamba_cache_extra_buffer)
     ):
         return view.linear_attn_backend == "triton"
     return False
@@ -518,6 +526,12 @@ def _mamba_radix_cache_resolution(view: Any) -> dict:
     in_branch = model_arch in _MAMBA_RADIX_CACHE_ARCHS
     if model_arch == "Lfm2VlForConditionalGeneration":
         in_branch = get_platform().is_xpu
+    elif model_arch == "MiniCPMO":
+        # Same architecture name serves dense 2.6/4.5 and MiniCPM-o5 hybrid; only the
+        # hybrid checkpoint uses the Mamba radix cache.
+        from sglang.srt.configs.minicpmo import is_minicpm_o_hybrid_config
+
+        in_branch = is_minicpm_o_hybrid_config(hf_config)
     if model_arch == "GraniteMoeHybridForCausalLM":
         in_branch = any(
             layer_type == "mamba"

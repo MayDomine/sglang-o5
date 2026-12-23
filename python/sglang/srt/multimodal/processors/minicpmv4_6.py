@@ -559,6 +559,11 @@ class MiniCPMV4_6MultimodalProcessor(BaseMultimodalProcessor):
             prompt = prompt.replace(_PAD_PLACEHOLDER, token)
         return prompt
 
+    def _find_pad_runs(
+        self, input_ids: torch.Tensor, pad_token_id: int
+    ) -> List[Tuple[int, int]]:
+        return self.get_mm_items_offset(input_ids, pad_token_id)
+
     def _build_items(
         self,
         input_ids: torch.Tensor,
@@ -574,7 +579,7 @@ class MiniCPMV4_6MultimodalProcessor(BaseMultimodalProcessor):
             for pvs, tss, grids in media
             for pv, ts in zip(pvs, tss)
         ]
-        runs = self.get_mm_items_offset(input_ids, pad_token_id)
+        runs = self._find_pad_runs(input_ids, pad_token_id)
         if len(runs) != len(patches):
             raise RuntimeError(
                 f"[minicpmv4_6] {modality} pad run / feature count mismatch: "
